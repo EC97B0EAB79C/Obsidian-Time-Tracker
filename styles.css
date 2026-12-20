@@ -12,3 +12,7 @@
 .wt-empty { padding-left: 16px; color: var(--text-faint); font-size: var(--font-ui-small); }
 .wt-head { font-weight: 600; border-bottom: 1px solid var(--background-modifier-border); margin-bottom: 4px; }
 .wt-section { margin-top: 16px; }
+.wt-chart { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 8px; margin-top: 8px; }
+.wt-chart > span { font-size: var(--font-ui-small); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.wt-track { height: 10px; border-radius: 5px; background: var(--background-modifier-border); overflow: hidden; }
+.wt-fill { height: 100%; background: var(--interactive-accent); }

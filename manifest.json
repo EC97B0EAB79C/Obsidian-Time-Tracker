@@ -1,7 +1,7 @@
 {
   "id": "work-timer",
   "name": "Work Timer",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "minAppVersion": "1.5.7",
   "description": "Record time on each note. Show totals by day, by week and by note.",
   "author": "ec97b0eab79c",

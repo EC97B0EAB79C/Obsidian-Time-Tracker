@@ -55,10 +55,13 @@ export default class WorkTimer extends Plugin {
     this.registerInterval(window.setInterval(() => this.refresh(), 30000));
     this.app.workspace.onLayoutReady(() => this.refresh());
 
-    // Summary block in a note: ```work-timer```. The text is "day" or "week" and an optional date.
+    // Summary block in a note: ```work-timer```. The text is "day" or "week" and an optional date,
+    // or "task" for the time of this note.
     this.registerMarkdownCodeBlockProcessor("work-timer", (src, el, ctx) => {
       const draw = () => {
         const [mode, date] = src.trim().split(/\s+/);
+        const file = this.app.vault.getFileByPath(ctx.sourcePath);
+        if (mode === "task" && file) return task(this, el, file);
         const name = ctx.sourcePath.split("/").pop()!.replace(/\.md$/, "");
         const m = moment(date ?? name, "YYYY-MM-DD", true);
         const last = (m.isValid() ? m : moment()).startOf("day");
@@ -153,6 +156,26 @@ class TimerView extends ItemView {
     total(el, "All time", all, "wt-head wt-section");
     rows(this.app, el, all);
   }
+}
+
+// The time of one note: the total, a Start or Stop button, and a bar for each of the last 7 days.
+function task(plugin: WorkTimer, el: HTMLElement, file: TFile) {
+  const mine = plugin.entries().filter(e => e.file === file), a = mine.find(e => !e.end);
+  el.empty();
+  el.addClass("wt-view");
+  const bar = el.createDiv("wt-bar");
+  bar.createSpan({ text: `Total ${fmt(sum(mine))}${a ? ` · runs ${fmt(dur(a))}` : ""}` });
+  bar.createEl("button", { text: a ? "Stop" : "Start", cls: a ? "" : "mod-cta" }).onclick = () => a ? plugin.stop(a) : plugin.toggle(file);
+
+  const today = moment().startOf("day");
+  const days = [6, 5, 4, 3, 2, 1, 0].map(i => { const d = today.clone().subtract(i, "days"); return { d, ms: sum(inDays(mine, d, 1)) }; });
+  const max = Math.max(...days.map(x => x.ms), 1);
+  const chart = el.createDiv("wt-chart");
+  days.forEach(({ d, ms }) => {
+    chart.createSpan({ text: d.isSame(today) ? "Today" : d.format("ddd D") });
+    chart.createDiv("wt-track").createDiv("wt-fill").style.width = `${(ms / max) * 100}%`;
+    chart.createSpan({ text: fmt(ms) });
+  });
 }
 
 function total(el: HTMLElement, label: string, items: Entry[], cls: string) {
