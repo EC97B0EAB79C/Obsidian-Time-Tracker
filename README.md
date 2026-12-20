@@ -9,7 +9,8 @@ An Obsidian plugin that records the time you use on each note. A note is a task.
 - The status bar shows the note with the timer that runs.
 - A side view shows the time of each note for each of the last 7 days, for the last 7 days and for all time.
 - Click a note name to open the note. Ctrl-click (Cmd-click on macOS) opens it in a new tab.
-- A code block in a note shows the time of each note for a day or a week. The totals update while the timer runs.
+- A code block in a note shows the time of each note for a day or a week.
+- A code block in a task note shows the time of the note with a bar chart, and a **Start** or **Stop** button. The totals update while the timer runs.
 - When you rename a note, its time records stay with it. When you delete a note, its time records are deleted too.
 - If Obsidian Sync changes a note from a different device, the plugin shows the new data.
 
@@ -58,6 +59,20 @@ day
 - To set the day, add a date: `week 2026-10-31`.
 - If you do not add a date, the plugin uses the note name (for example, a daily note `2026-10-31.md`). If the note name is not a date, the plugin uses today.
 
+### Time of a task
+
+Put this code block in a task note:
+
+````
+```work-timer
+task
+```
+````
+
+- The block shows the total time of the note. If the timer runs on the note, it also shows the time since the start.
+- Click **Start** to start the timer on the note. Click **Stop** to stop it. If the timer runs on a different note, **Start** stops it first.
+- A bar for each of the last 7 days shows the time used on the note. The longest bar is the day with the most time.
+
 ## Upgrade from 0.4
 
 Version 0.5 does not use projects and works, and does not read `data.json`. The old time records do not show. You can delete `data.json` in the plugin folder.
@@ -67,7 +82,7 @@ Version 0.5 does not use projects and works, and does not read `data.json`. The 
 ### From a release
 
 1. Open the [latest release](https://github.com/EC97B0EAB79C/Obsidian-Time-Tracker/releases/latest).
-2. Download `work-timer-<version>.zip`, for example `work-timer-0.5.0.zip`.
+2. Download `work-timer-<version>.zip`, for example `work-timer-0.6.0.zip`.
 3. Extract the zip into `<vault>/.obsidian/plugins/`. This makes the folder `work-timer` with 3 files. The `.obsidian` folder is hidden. Show hidden files to see it.
 4. Restart Obsidian.
 5. Open **Settings > Community plugins**. If **Restricted mode** is on, turn it off.
@@ -100,6 +115,6 @@ This makes `main.js`. Use `npm run dev` to build again each time you change `mai
 
 1. Set the new version in `manifest.json`, `package.json` and `versions.json`.
 2. Push the changes.
-3. Push a tag with the same version, for example `0.5.1`. Do not use a `v` before the number.
+3. Push a tag with the same version, for example `0.6.1`. Do not use a `v` before the number.
 
 GitHub Actions then builds the plugin and makes a release with `main.js`, `manifest.json`, `styles.css` and `work-timer-<version>.zip`. Obsidian and BRAT use the 3 files. The zip is for manual install. If the tag and the version in `manifest.json` are different, the workflow stops and makes no release.
