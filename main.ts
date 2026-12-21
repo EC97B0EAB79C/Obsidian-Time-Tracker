@@ -12,6 +12,7 @@ const F = "YYYY-MM-DD HH:mm";
 const LINE = /^\s*(\d{4}-\d\d-\d\d \d\d?:\d\d)\s*-\s*(?:(\d{4}-\d\d-\d\d) )?(\d\d?:\d\d)?\s*$/;
 const fmt = (ms: number) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}h ${m % 60}m`; };
 const dur = (e: Entry) => (e.end ?? Date.now()) - e.start;
+const clock = (ms: number) => { const t = Math.floor(ms / 1000); return [t / 3600, t / 60 % 60, t % 60].map(x => String(Math.floor(x)).padStart(2, "0")).join(":"); };
 const sum = (items: Entry[]) => items.reduce((s, e) => s + dur(e), 0);
 const list = (v: unknown) => [v ?? []].flat(); // The property can be one text or a list.
 
@@ -53,15 +54,20 @@ export default class WorkTimer extends Plugin {
     this.registerEvent(this.app.vault.on("rename", () => this.refresh()));
     this.registerEvent(this.app.vault.on("delete", () => this.refresh()));
     this.registerInterval(window.setInterval(() => this.refresh(), 30000));
+    // The clocks in code blocks change each second.
+    this.registerInterval(window.setInterval(() => document.querySelectorAll<HTMLElement>(".wt-clock")
+      .forEach(c => c.setText(clock(Date.now() - Number(c.dataset.start)))), 1000));
     this.app.workspace.onLayoutReady(() => this.refresh());
 
     // Summary block in a note: ```work-timer```. The text is "day" or "week" and an optional date,
-    // or "task" for the time of this note.
+    // "task" for the time of this note, or "usage" for the time of all notes.
     this.registerMarkdownCodeBlockProcessor("work-timer", (src, el, ctx) => {
+      const range = { days: 7 }; // The selected tab. It stays when the block draws again.
       const draw = () => {
         const [mode, date] = src.trim().split(/\s+/);
         const file = this.app.vault.getFileByPath(ctx.sourcePath);
-        if (mode === "task" && file) return task(this, el, file);
+        if (mode === "task" && file) return usage(this, el, this.entries().filter(e => e.file === file), range, file);
+        if (mode === "usage") return usage(this, el, this.entries(), range);
         const name = ctx.sourcePath.split("/").pop()!.replace(/\.md$/, "");
         const m = moment(date ?? name, "YYYY-MM-DD", true);
         const last = (m.isValid() ? m : moment()).startOf("day");
@@ -158,24 +164,44 @@ class TimerView extends ItemView {
   }
 }
 
-// The time of one note: the total, a Start or Stop button, and a bar for each of the last 7 days.
-function task(plugin: WorkTimer, el: HTMLElement, file: TFile) {
-  const mine = plugin.entries().filter(e => e.file === file), a = mine.find(e => !e.end);
+// A clock, 3 totals, tabs for the range and a column for each day of the range.
+// With a file: the entries of that note and a Start or Stop button. Without: all entries and the notes of the range.
+function usage(plugin: WorkTimer, el: HTMLElement, items: Entry[], range: { days: number }, file?: TFile) {
+  const a = items.find(e => !e.end), today = moment().startOf("day");
   el.empty();
   el.addClass("wt-view");
-  const bar = el.createDiv("wt-bar");
-  bar.createSpan({ text: `Total ${fmt(sum(mine))}${a ? ` · runs ${fmt(dur(a))}` : ""}` });
-  bar.createEl("button", { text: a ? "Stop" : "Start", cls: a ? "" : "mod-cta" }).onclick = () => a ? plugin.stop(a) : plugin.toggle(file);
 
-  const today = moment().startOf("day");
-  const days = [6, 5, 4, 3, 2, 1, 0].map(i => { const d = today.clone().subtract(i, "days"); return { d, ms: sum(inDays(mine, d, 1)) }; });
-  const max = Math.max(...days.map(x => x.ms), 1);
-  const chart = el.createDiv("wt-chart");
-  days.forEach(({ d, ms }) => {
-    chart.createSpan({ text: d.isSame(today) ? "Today" : d.format("ddd D") });
-    chart.createDiv("wt-track").createDiv("wt-fill").style.width = `${(ms / max) * 100}%`;
-    chart.createSpan({ text: fmt(ms) });
-  });
+  const bar = el.createDiv("wt-bar"), info = bar.createDiv();
+  if (a) {
+    info.createDiv({ cls: "wt-clock", text: clock(dur(a)) }).dataset.start = String(a.start);
+    info.createDiv({ cls: "wt-sub", text: `${file ? "" : `${a.file.basename} · `}Started ${moment(a.start).format("HH:mm")}` });
+  } else info.createDiv({ cls: "wt-sub", text: "No timer runs." });
+  if (a || file) bar.createEl("button", { text: a ? "Stop" : "Start", cls: a ? "mod-warning" : "mod-cta" })
+    .onclick = () => a ? plugin.stop(a) : plugin.toggle(file);
+
+  const tiles = el.createDiv("wt-tiles");
+  ([["Today", inDays(items, today, 1)], ["Last 7 days", inDays(items, today.clone().subtract(6, "days"), 7)], ["All time", items]] as const)
+    .forEach(([label, x]) => { const t = tiles.createDiv("wt-tile"); t.createEl("small", { text: label }); t.createEl("b", { text: fmt(sum(x)) }); });
+
+  // "All" starts on the day of the first entry. A long range puts more than 1 day in a column, so there are at most 60 columns.
+  const oldest = Math.min(today.valueOf(), ...items.map(e => e.start));
+  const n = range.days || Math.max(today.diff(moment(oldest).startOf("day"), "days") + 1, 7), size = Math.ceil(n / 60);
+  const first = today.clone().subtract(n - 1, "days"), shown = inDays(items, first, n);
+  const head = el.createDiv("wt-range"), tabs = head.createDiv("wt-tabs");
+  for (const [label, days] of [["7d", 7], ["30d", 30], ["All", 0]] as const)
+    tabs.createSpan({ text: label, cls: days === range.days ? "is-active" : "" }).onclick = () => { range.days = days; usage(plugin, el, items, range, file); };
+  head.createSpan({ text: `${fmt(sum(shown))} · avg ${fmt(sum(shown) / n)}/day` });
+
+  const cols: { d: moment.Moment; ms: number }[] = [];
+  for (const d = first.clone(); !d.isAfter(today); d.add(size, "days")) cols.push({ d: d.clone(), ms: sum(inDays(shown, d, size)) });
+  const max = Math.max(...cols.map(c => c.ms), 1), chart = el.createDiv("wt-cols");
+  cols.forEach(({ d, ms }) => chart.createDiv({ cls: "wt-col", attr: { "aria-label": `${d.format("ddd D MMM")}: ${fmt(ms)}` } })
+    .createDiv("wt-fill").style.height = `${(ms / max) * 100}%`);
+  const legend = el.createDiv("wt-legend");
+  legend.createSpan({ text: first.format("D MMM") });
+  legend.createSpan({ text: "Today" });
+
+  if (!file) { total(el, "Notes", shown, "wt-head wt-section"); rows(plugin.app, el, shown); }
 }
 
 function total(el: HTMLElement, label: string, items: Entry[], cls: string) {

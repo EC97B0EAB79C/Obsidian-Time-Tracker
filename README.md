@@ -10,7 +10,8 @@ An Obsidian plugin that records the time you use on each note. A note is a task.
 - A side view shows the time of each note for each of the last 7 days, for the last 7 days and for all time.
 - Click a note name to open the note. Ctrl-click (Cmd-click on macOS) opens it in a new tab.
 - A code block in a note shows the time of each note for a day or a week.
-- A code block in a task note shows the time of the note with a bar chart, and a **Start** or **Stop** button. The totals update while the timer runs.
+- A code block in a task note shows the time of the note: a live clock, totals, a chart with 7 days, 30 days or all time, and a **Start** or **Stop** button.
+- A code block shows the same for all notes, and the time of each note.
 - When you rename a note, its time records stay with it. When you delete a note, its time records are deleted too.
 - If Obsidian Sync changes a note from a different device, the plugin shows the new data.
 
@@ -69,9 +70,25 @@ task
 ```
 ````
 
-- The block shows the total time of the note. If the timer runs on the note, it also shows the time since the start.
+- If the timer runs on the note, a clock shows the time since the start. The clock changes each second.
 - Click **Start** to start the timer on the note. Click **Stop** to stop it. If the timer runs on a different note, **Start** stops it first.
-- A bar for each of the last 7 days shows the time used on the note. The longest bar is the day with the most time.
+- 3 boxes show the time of the note for today, for the last 7 days and for all time.
+- Click **7d**, **30d** or **All** to select the range of the chart. The text next to the tabs shows the total and the average for each day of the range.
+- The chart has a column for each day. The highest column is the day with the most time. Put the pointer on a column to see its day and time. If the range is longer than 60 days, a column shows more than 1 day.
+
+### Time of all notes
+
+Put this code block in a note:
+
+````
+```work-timer
+usage
+```
+````
+
+- The block is the same as the `task` block, but it uses the time of all notes.
+- If the timer runs, the clock shows the note name. Click **Stop** to stop the timer. The block has no **Start** button.
+- Under the chart, a list shows the time of each note in the range. Click a note name to open the note.
 
 ## Upgrade from 0.4
 
