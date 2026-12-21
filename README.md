@@ -89,6 +89,7 @@ usage
 - The block is the same as the `task` block, but it uses the time of all notes.
 - If the timer runs, the clock shows the note name. Click **Stop** to stop the timer. The block has no **Start** button.
 - Under the chart, a list shows the time of each note in the range. Click a note name to open the note.
+- To add a heatmap, write `usage heatmap`. The heatmap shows the last 16 weeks. It has a row for each day of the week and a column for each week. A darker cell is more time. Put the pointer on a cell to see its day and time.
 
 ## Upgrade from 0.4
 

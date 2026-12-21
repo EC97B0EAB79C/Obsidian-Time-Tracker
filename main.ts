@@ -67,7 +67,7 @@ export default class WorkTimer extends Plugin {
         const [mode, date] = src.trim().split(/\s+/);
         const file = this.app.vault.getFileByPath(ctx.sourcePath);
         if (mode === "task" && file) return usage(this, el, this.entries().filter(e => e.file === file), range, file);
-        if (mode === "usage") return usage(this, el, this.entries(), range);
+        if (mode === "usage") return usage(this, el, this.entries(), range, undefined, date === "heatmap");
         const name = ctx.sourcePath.split("/").pop()!.replace(/\.md$/, "");
         const m = moment(date ?? name, "YYYY-MM-DD", true);
         const last = (m.isValid() ? m : moment()).startOf("day");
@@ -164,9 +164,9 @@ class TimerView extends ItemView {
   }
 }
 
-// A clock, 3 totals, tabs for the range and a column for each day of the range.
+// A clock, 3 totals, tabs for the range and a column for each day of the range. With heat, also a heatmap of 16 weeks.
 // With a file: the entries of that note and a Start or Stop button. Without: all entries and the notes of the range.
-function usage(plugin: WorkTimer, el: HTMLElement, items: Entry[], range: { days: number }, file?: TFile) {
+function usage(plugin: WorkTimer, el: HTMLElement, items: Entry[], range: { days: number }, file?: TFile, heat = false) {
   const a = items.find(e => !e.end), today = moment().startOf("day");
   el.empty();
   el.addClass("wt-view");
@@ -189,7 +189,7 @@ function usage(plugin: WorkTimer, el: HTMLElement, items: Entry[], range: { days
   const first = today.clone().subtract(n - 1, "days"), shown = inDays(items, first, n);
   const head = el.createDiv("wt-range"), tabs = head.createDiv("wt-tabs");
   for (const [label, days] of [["7d", 7], ["30d", 30], ["All", 0]] as const)
-    tabs.createSpan({ text: label, cls: days === range.days ? "is-active" : "" }).onclick = () => { range.days = days; usage(plugin, el, items, range, file); };
+    tabs.createSpan({ text: label, cls: days === range.days ? "is-active" : "" }).onclick = () => { range.days = days; usage(plugin, el, items, range, file, heat); };
   head.createSpan({ text: `${fmt(sum(shown))} · avg ${fmt(sum(shown) / n)}/day` });
 
   const cols: { d: moment.Moment; ms: number }[] = [];
@@ -200,6 +200,16 @@ function usage(plugin: WorkTimer, el: HTMLElement, items: Entry[], range: { days
   const legend = el.createDiv("wt-legend");
   legend.createSpan({ text: first.format("D MMM") });
   legend.createSpan({ text: "Today" });
+
+  // A row for each day of the week and a column for each week. A darker cell is more time.
+  if (heat) {
+    const start = today.clone().startOf("week").subtract(15, "weeks"), cells = [];
+    for (const d = start.clone(); !d.isAfter(today); d.add(1, "day")) cells.push({ d: d.clone(), ms: sum(inDays(items, d, 1)) });
+    el.createDiv({ cls: "wt-head wt-section", text: "Last 16 weeks" });
+    const top = Math.max(...cells.map(c => c.ms), 1), map = el.createDiv("wt-heat");
+    cells.forEach(({ d, ms }) => map.createDiv({ cls: ms ? "wt-cell" : "wt-cell wt-zero", attr: { "aria-label": `${d.format("ddd D MMM")}: ${fmt(ms)}` } })
+      .style.opacity = String(ms ? 0.3 + 0.7 * ms / top : 1));
+  }
 
   if (!file) { total(el, "Notes", shown, "wt-head wt-section"); rows(plugin.app, el, shown); }
 }
